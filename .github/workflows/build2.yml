@@ -1,0 +1,115 @@
+name: Build LineageOS 14.1 for OPPO A37m
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+
+    steps:
+      - name: Maximize build space
+        uses: easimon/maximize-build-space@master
+        with:
+          root-reserve-mb: 6144
+          temp-reserve-mb: 2048
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build in Ubuntu 18.04 container
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}:/build" \
+            -w /build \
+            ubuntu:18.04 \
+            bash -c '
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update || exit 1
+          apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev \
+            lib32z1-dev liblz4-tool libncurses5-dev libsdl1.2-dev \
+            libssl-dev libxml2 libxml2-utils lzop patch pngcrush rsync schedtool \
+            squashfs-tools unzip xz-utils zip zlib1g-dev openjdk-8-jdk python python3 wget || exit 1
+
+          curl -s https://storage.googleapis.com/git-repo-downloads/repo > /usr/local/bin/repo
+          chmod a+x /usr/local/bin/repo
+          sed -i "1s|.*|#!/usr/bin/env python3|" /usr/local/bin/repo
+
+          chown -R 0:0 /build
+          git config --global --add safe.directory "*"
+          git config --global --add safe.directory /build
+          git config --global user.email "ci@localhost"
+          git config --global user.name "CI Builder"
+          git config --global color.ui false
+          git config --global http.postBuffer 524288000
+
+          export USE_CCACHE=1
+          export CCACHE_DIR=/build/.ccache
+          ccache -M 20G
+
+          mkdir -p /build/lineage
+          cd /build/lineage || exit 1
+
+          repo init -u https://github.com/LineageOS/android.git -b cm-14.1 --depth=1 || exit 1
+          repo sync -c -f --no-tags --no-clone-bundle --force-sync -j 8 || \
+            repo sync -c -f --no-tags --no-clone-bundle --force-sync -j 4 || \
+            echo "SYNC_WARN: continuing"
+
+          echo "=== webview dirs ==="
+          ls -la external/chromium-webview/prebuilt/arm64 2>/dev/null || echo "no arm64 dir"
+
+          git clone --depth=1 -b cm-14.1 \
+            https://github.com/Jakesoso/android_device_oppo_A37-los14.1.git device/oppo/A37 || exit 1
+          git clone --depth=1 \
+            https://github.com/peasoft/android_vendor_oppo_A37.git vendor/oppo/A37 || exit 1
+
+          echo "=== product registration before ==="
+          cat device/oppo/A37/AndroidProducts.mk
+
+          sed -i s/device_A37/lineage/ device/oppo/A37/AndroidProducts.mk
+          sh device/oppo/A37/patches/install.sh || echo "PATCH_WARN: install.sh returned non-zero"
+
+          echo "=== product registration after ==="
+          cat device/oppo/A37/AndroidProducts.mk
+          grep -n PRODUCT_NAME device/oppo/A37/lineage.mk
+
+          cat >> device/oppo/A37/lineage.mk <<\MKEOF
+          PRODUCT_PACKAGES := $(filter-out webview,$(PRODUCT_PACKAGES))
+          MKEOF
+
+          echo "=== tail of lineage.mk ==="
+          tail -5 device/oppo/A37/lineage.mk
+
+          source build/envsetup.sh
+          set -o pipefail
+          brunch lineage_A37-eng 2>&1 | tee /build/build.log
+          '
+      - name: Show build tail
+        if: always()
+        run: |
+          echo '### Build log tail' >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          tail -60 build.log >> $GITHUB_STEP_SUMMARY 2>/dev/null || echo "no build.log" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+      - name: List output
+        if: always()
+        run: ls -lh lineage/out/target/product/A37/ || true
+
+      - name: Upload ROM
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lineage-14.1-A37
+          path: |
+            lineage/out/target/product/A37/*.zip
+            lineage/out/target/product/A37/recovery.img
+          if-no-files-found: warn
+          retention-days: 7

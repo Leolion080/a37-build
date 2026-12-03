@@ -69,13 +69,13 @@ jobs:
                 fi
               done
 
-              git clone --depth=1 -b cm14.1-test \
-                https://github.com/Jakesoso/android_device_oppo_A37.git device/oppo/A37 || exit 1
+              git clone --depth=1 -b cm-14.1 \
+                https://github.com/Jakesoso/android_device_oppo_A37-los14.1.git device/oppo/A37 || exit 1
               git clone --depth=1 \
                 https://github.com/peasoft/android_vendor_oppo_A37.git vendor/oppo/A37 || exit 1
 
               source build/envsetup.sh
-              lunch full_A37-userdebug && mka bacon
+              sed -i s/device_A37/lineage/ device/oppo/A37/AndroidProducts.mk;sh device/oppo/A37/patches/install.sh;brunch lineage_A37-eng
             '
 
       - name: List output

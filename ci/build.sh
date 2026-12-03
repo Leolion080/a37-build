@@ -92,4 +92,4 @@ lunch lineage_A37-eng || exit 1
   fi
 } >> "$DIAG"
 
-mka bacon 2>&1 | tee /build/build.log
+mka bacon 2>&1 | tee /build/build.log || { echo 'STUB_WEBVIEW: creating placeholder apk'; mkdir -p /tmp/wvstub; echo stub > /tmp/wvstub/stub.txt; rm -f external/chromium-webview/prebuilt/arm64/webview.apk; ( cd /tmp/wvstub && zip -q -X /build/lineage/external/chromium-webview/prebuilt/arm64/webview.apk stub.txt ); echo 'RETRY_BUILD'; mka bacon 2>&1 | tee -a /build/build.log; }

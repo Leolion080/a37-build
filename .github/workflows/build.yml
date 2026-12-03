@@ -29,15 +29,14 @@ jobs:
             -w /build \
             ubuntu:18.04 \
             bash -c '
-              set -e
               export DEBIAN_FRONTEND=noninteractive
-              apt-get update
+              apt-get update || exit 1
               apt-get install -y --no-install-recommends \
                 bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
                 git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev \
                 lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev \
                 libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool \
-                squashfs-tools xsltproc zip zlib1g-dev openjdk-8-jdk python python3 wget
+                squashfs-tools xsltproc zip zlib1g-dev openjdk-8-jdk python python3 wget || exit 1
 
               curl -s https://storage.googleapis.com/git-repo-downloads/repo > /usr/local/bin/repo
               chmod a+x /usr/local/bin/repo
@@ -56,9 +55,9 @@ jobs:
               ccache -M 20G
 
               mkdir -p /build/lineage
-              cd /build/lineage
+              cd /build/lineage || exit 1
 
-              repo init -u https://github.com/LineageOS/android.git -b cm-14.1 --depth=1
+              repo init -u https://github.com/LineageOS/android.git -b cm-14.1 --depth=1 || exit 1
               repo sync -c -f --no-tags --no-clone-bundle --force-sync -j 8 || \
                 repo sync -c -f --no-tags --no-clone-bundle --force-sync -j 4 || \
                 echo "SYNC_WARN: continuing"
@@ -71,9 +70,9 @@ jobs:
               done
 
               git clone --depth=1 -b cm14.1-test \
-                https://github.com/Jakesoso/android_device_oppo_A37.git device/oppo/A37
+                https://github.com/Jakesoso/android_device_oppo_A37.git device/oppo/A37 || exit 1
               git clone --depth=1 \
-                https://github.com/peasoft/android_vendor_oppo_A37.git vendor/oppo/A37
+                https://github.com/peasoft/android_vendor_oppo_A37.git vendor/oppo/A37 || exit 1
 
               source build/envsetup.sh
               brunch A37

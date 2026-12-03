@@ -43,6 +43,9 @@ jobs:
               chmod a+x /usr/local/bin/repo
               sed -i "1s|.*|#!/usr/bin/env python3|" /usr/local/bin/repo
 
+              chown -R 0:0 /build
+              git config --global --add safe.directory "*"
+              git config --global --add safe.directory /build
               git config --global user.email "ci@localhost"
               git config --global user.name "CI Builder"
               git config --global color.ui false
@@ -57,7 +60,15 @@ jobs:
 
               repo init -u https://github.com/LineageOS/android.git -b cm-14.1 --depth=1
               repo sync -c -f --no-tags --no-clone-bundle --force-sync -j 8 || \
-                repo sync -c -f --no-tags --no-clone-bundle --force-sync -j 4
+                repo sync -c -f --no-tags --no-clone-bundle --force-sync -j 4 || \
+                echo "SYNC_WARN: continuing"
+
+              for d in external/chromium-webview/prebuilt/arm64 external/chromium-webview/prebuilt/x86 external/chromium-webview/prebuilt/x86_64; do
+                if [ ! -d "$d" ] || [ -z "$(ls -A $d 2>/dev/null)" ]; then
+                  echo "FATAL: missing $d"
+                  exit 1
+                fi
+              done
 
               git clone --depth=1 -b cm14.1-test \
                 https://github.com/Jakesoso/android_device_oppo_A37.git device/oppo/A37

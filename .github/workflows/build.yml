@@ -75,7 +75,7 @@ jobs:
                 https://github.com/peasoft/android_vendor_oppo_A37.git vendor/oppo/A37 || exit 1
 
               source build/envsetup.sh
-              lunch cm_A37-userdebug && mka bacon
+              lunch full_A37-userdebug && mka bacon
             '
 
       - name: List output

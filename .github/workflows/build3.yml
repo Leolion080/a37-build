@@ -1,0 +1,58 @@
+name: Build LineageOS 14.1 for OPPO A37m v3
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+
+    steps:
+      - name: Maximize build space
+        uses: easimon/maximize-build-space@master
+        with:
+          root-reserve-mb: 6144
+          temp-reserve-mb: 2048
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build in Ubuntu 18.04 container
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}:/build" \
+            -w /build \
+            ubuntu:18.04 \
+            bash /build/ci/build.sh
+
+      - name: Show diagnostics
+        if: always()
+        run: |
+          echo '### diagnostics' >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          cat diag.txt >> $GITHUB_STEP_SUMMARY 2>/dev/null || echo 'no diag.txt' >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo '### build log tail' >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          tail -40 build.log >> $GITHUB_STEP_SUMMARY 2>/dev/null || echo 'no build.log' >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+      - name: List output
+        if: always()
+        run: ls -lh lineage/out/target/product/A37/ || true
+
+      - name: Upload ROM
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lineage-14.1-A37
+          path: |
+            lineage/out/target/product/A37/*.zip
+            lineage/out/target/product/A37/recovery.img
+          if-no-files-found: warn
+          retention-days: 7
